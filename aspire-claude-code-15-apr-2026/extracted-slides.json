@@ -1,0 +1,121 @@
+[
+  {
+    "number": 1,
+    "title": "",
+    "content": [
+      {
+        "type": "text",
+        "content": ""
+      },
+      {
+        "type": "text",
+        "content": "Autonomous Agents"
+      },
+      {
+        "type": "text",
+        "content": "Building an Agent Factory at Aspire"
+      },
+      {
+        "type": "text",
+        "content": ""
+      },
+      {
+        "type": "text",
+        "content": "Zen Foo"
+      },
+      {
+        "type": "text",
+        "content": "Chief of Staff"
+      },
+      {
+        "type": "text",
+        "content": "Siddhant Chandgothia"
+      },
+      {
+        "type": "text",
+        "content": "Engineering Manager"
+      }
+    ],
+    "images": [
+      {
+        "path": "assets/slide1_img1.png",
+        "width": 1523100,
+        "height": 1523100
+      },
+      {
+        "path": "assets/slide1_img2.png",
+        "width": 1523100,
+        "height": 1523100
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "number": 2,
+    "title": "",
+    "content": [
+      {
+        "type": "text",
+        "content": ""
+      },
+      {
+        "type": "text",
+        "content": "The quest for one-shot agents."
+      },
+      {
+        "type": "text",
+        "content": "Autonomous agents, enforced through agent harnesses"
+      }
+    ],
+    "images": [
+      {
+        "path": "assets/slide2_img1.png",
+        "width": 8839199,
+        "height": 2186674
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "number": 3,
+    "title": "",
+    "content": [
+      {
+        "type": "text",
+        "content": ""
+      },
+      {
+        "type": "text",
+        "content": "Don't just build an agent."
+      },
+      {
+        "type": "text",
+        "content": "Build the factory."
+      }
+    ],
+    "images": [
+      {
+        "path": "assets/slide3_img1.png",
+        "width": 5188582,
+        "height": 2964180
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "number": 4,
+    "title": "",
+    "content": [
+      {
+        "type": "text",
+        "content": ""
+      },
+      {
+        "type": "text",
+        "content": "Demo"
+      }
+    ],
+    "images": [],
+    "notes": ""
+  }
+]

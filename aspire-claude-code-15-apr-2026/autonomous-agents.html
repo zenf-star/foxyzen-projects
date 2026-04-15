@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autonomous Agents@Aspire — Building an Agent Factory at Aspire</title>
+
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   CSS CUSTOM PROPERTIES (THEME)
+   Bold Signal — light mint with Aspire green
+   =========================================== */
+:root {
+    /* Colors — light mint palette */
+    --bg-primary: #f0f7f2;
+    --bg-secondary: #e4f0e8;
+    --bg-tertiary: #ffffff;
+    --card-bg: #2d9b4e;
+    --card-bg-darker: #257f40;
+    --card-text: #ffffff;
+    --text-primary: #1a2e1f;
+    --text-secondary: rgba(26, 46, 31, 0.55);
+    --text-muted: rgba(26, 46, 31, 0.35);
+    --accent: #2d9b4e;
+    --accent-glow: rgba(45, 155, 78, 0.12);
+    --accent-subtle: rgba(45, 155, 78, 0.06);
+    --divider-color: rgba(45, 155, 78, 0.2);
+    --border-subtle: rgba(26, 46, 31, 0.08);
+
+    /* Typography — MUST use clamp() */
+    --font-display: 'Archivo Black', sans-serif;
+    --font-body: 'Space Grotesk', sans-serif;
+    --title-size: clamp(2rem, 5vw, 4rem);
+    --h2-size: clamp(1.5rem, 3.5vw, 2.8rem);
+    --subtitle-size: clamp(0.85rem, 1.8vw, 1.2rem);
+    --body-size: clamp(0.75rem, 1.3vw, 1rem);
+    --small-size: clamp(0.6rem, 1vw, 0.8rem);
+    --label-size: clamp(0.55rem, 0.9vw, 0.75rem);
+
+    /* Spacing — MUST use clamp() */
+    --slide-padding: clamp(1.5rem, 4vw, 4rem);
+    --content-gap: clamp(1rem, 2vw, 2rem);
+
+    /* Animation */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --duration-normal: 0.6s;
+}
+
+/* ===========================================
+   BASE RESET
+   =========================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   =========================================== */
+html, body {
+    height: 100%;
+    overflow-x: hidden;
+}
+
+html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--font-body);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.slide {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.slide-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-height: 100%;
+    overflow: hidden;
+    padding: var(--slide-padding);
+}
+
+img, .image-container {
+    max-width: 100%;
+    max-height: min(50vh, 400px);
+    object-fit: contain;
+}
+
+/* Short viewports */
+@media (max-height: 700px) {
+    :root {
+        --slide-padding: clamp(0.75rem, 3vw, 2rem);
+        --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+        --title-size: clamp(1.25rem, 4.5vw, 2.5rem);
+        --h2-size: clamp(1rem, 3vw, 1.75rem);
+    }
+}
+
+@media (max-height: 600px) {
+    :root {
+        --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+        --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+        --title-size: clamp(1.1rem, 4vw, 2rem);
+        --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+    }
+    .nav-dots, .keyboard-hint, .decorative { display: none; }
+}
+
+@media (max-height: 500px) {
+    :root {
+        --slide-padding: clamp(0.4rem, 2vw, 1rem);
+        --title-size: clamp(1rem, 3.5vw, 1.5rem);
+        --h2-size: clamp(0.9rem, 2.5vw, 1.25rem);
+        --body-size: clamp(0.65rem, 1vw, 0.85rem);
+    }
+}
+
+@media (max-width: 600px) {
+    :root { --title-size: clamp(1.25rem, 7vw, 2.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+    html { scroll-behavior: auto; }
+}
+
+/* ===========================================
+   REVEAL ANIMATIONS
+   Triggered by .visible class via IntersectionObserver
+   =========================================== */
+.reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity var(--duration-normal) var(--ease-out-expo),
+                transform var(--duration-normal) var(--ease-out-expo);
+}
+
+.slide.visible .reveal {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.reveal-scale {
+    opacity: 0;
+    transform: scale(0.92);
+    transition: opacity 0.7s var(--ease-out-expo),
+                transform 0.7s var(--ease-out-expo);
+}
+
+.slide.visible .reveal-scale {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.reveal-left {
+    opacity: 0;
+    transform: translateX(-40px);
+    transition: opacity var(--duration-normal) var(--ease-out-expo),
+                transform var(--duration-normal) var(--ease-out-expo);
+}
+
+.slide.visible .reveal-left {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.reveal-right {
+    opacity: 0;
+    transform: translateX(40px);
+    transition: opacity var(--duration-normal) var(--ease-out-expo),
+                transform var(--duration-normal) var(--ease-out-expo);
+}
+
+.slide.visible .reveal-right {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+/* Staggered delays */
+.d1 { transition-delay: 0.1s; }
+.d2 { transition-delay: 0.2s; }
+.d3 { transition-delay: 0.3s; }
+.d4 { transition-delay: 0.4s; }
+.d5 { transition-delay: 0.5s; }
+.d6 { transition-delay: 0.6s; }
+.d7 { transition-delay: 0.7s; }
+.d8 { transition-delay: 0.8s; }
+
+/* ===========================================
+   PROGRESS BAR
+   =========================================== */
+.progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: var(--accent);
+    width: 0%;
+    z-index: 1000;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* ===========================================
+   NAVIGATION DOTS
+   =========================================== */
+.nav-dots {
+    position: fixed;
+    right: clamp(12px, 2vw, 24px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.2vh, 14px);
+    z-index: 100;
+}
+
+.nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: none;
+    padding: 0;
+}
+
+.nav-dot:hover {
+    background: var(--text-secondary);
+    transform: scale(1.3);
+}
+
+.nav-dot.active {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+    transform: scale(1.3);
+}
+
+/* ===========================================
+   SHARED LAYOUT COMPONENTS
+   =========================================== */
+
+/* Slide number watermark */
+.slide-number {
+    font-family: var(--font-display);
+    font-size: clamp(4rem, 10vw, 8rem);
+    color: rgba(45, 155, 78, 0.06);
+    line-height: 1;
+    position: absolute;
+    top: clamp(0.5rem, 2vh, 1.5rem);
+    left: clamp(1rem, 3vw, 2.5rem);
+    z-index: 1;
+    user-select: none;
+}
+
+/* Section label */
+.label {
+    font-size: var(--label-size);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+/* Vertical divider */
+.vertical-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, var(--divider-color) 30%, var(--divider-color) 70%, transparent);
+    z-index: 3;
+}
+
+/* ===========================================
+   SLIDE 1 — TITLE
+   Split: text left, green card right
+   =========================================== */
+.slide-title {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg-primary);
+}
+
+.slide-title .left-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(2rem, 5vh, 4rem) clamp(2rem, 4vw, 4rem);
+    z-index: 2;
+}
+
+.slide-title .text-block {
+    margin-top: auto;
+    margin-bottom: auto;
+}
+
+.slide-title .title {
+    font-family: var(--font-display);
+    font-size: var(--title-size);
+    line-height: 1.05;
+    margin-bottom: clamp(0.4rem, 1vh, 0.8rem);
+}
+
+.slide-title .subtitle {
+    font-size: var(--subtitle-size);
+    font-weight: 300;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.speakers-row {
+    display: flex;
+    gap: clamp(1.5rem, 3vw, 3rem);
+}
+
+.speaker {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.5rem, 1vw, 0.8rem);
+}
+
+.speaker-avatar {
+    width: clamp(40px, 6vw, 56px);
+    height: clamp(40px, 6vw, 56px);
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid rgba(45, 155, 78, 0.15);
+}
+
+.speaker-name {
+    font-size: var(--small-size);
+    font-weight: 500;
+}
+
+.speaker-role {
+    font-size: var(--label-size);
+    color: var(--text-muted);
+    font-weight: 300;
+}
+
+/* Green accent card */
+.slide-title .right-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(2rem, 4vw, 4rem);
+    z-index: 2;
+}
+
+.accent-card {
+    background: var(--card-bg);
+    border-radius: clamp(16px, 2vw, 24px);
+    width: 100%;
+    height: 80%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: clamp(1.5rem, 3vw, 3rem);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(45, 155, 78, 0.15);
+}
+
+.accent-card::before {
+    content: '';
+    position: absolute;
+    top: -30%;
+    right: -20%;
+    width: 70%;
+    height: 70%;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
+}
+
+.accent-card .card-icon {
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    margin-bottom: clamp(1rem, 3vh, 2rem);
+    opacity: 0.9;
+    color: var(--card-text);
+}
+
+.accent-card .card-text {
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 2.5vw, 2rem);
+    color: var(--card-text);
+    line-height: 1.2;
+}
+
+.accent-card .card-sub {
+    font-size: var(--small-size);
+    color: rgba(255, 255, 255, 0.6);
+    margin-top: clamp(0.3rem, 0.8vh, 0.5rem);
+    font-weight: 400;
+}
+
+/* ===========================================
+   SLIDE 2 — ONE-SHOT AGENTS
+   Full-width with flow diagram
+   =========================================== */
+.slide-quest {
+    background: var(--bg-primary);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(2rem, 5vh, 4rem) clamp(2.5rem, 6vw, 6rem);
+    text-align: center;
+}
+
+.slide-quest .quest-title {
+    font-family: var(--font-display);
+    font-size: var(--h2-size);
+    line-height: 1.1;
+    margin-bottom: clamp(0.3rem, 0.8vh, 0.5rem);
+}
+
+.slide-quest .quest-subtitle {
+    font-size: var(--subtitle-size);
+    color: var(--text-secondary);
+    font-weight: 300;
+    margin-bottom: clamp(2rem, 5vh, 4rem);
+}
+
+/* Flow diagram: Slack → Agent → PR */
+.flow-diagram {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.5rem, 1.5vw, 1.5rem);
+    width: 100%;
+    max-width: 900px;
+}
+
+.flow-node {
+    flex: 1;
+    border-radius: clamp(10px, 1.5vw, 16px);
+    padding: clamp(1rem, 2.5vh, 2rem) clamp(0.8rem, 1.5vw, 1.5rem);
+    text-align: center;
+    min-height: clamp(80px, 15vh, 140px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.flow-node-default {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 2px 8px rgba(26, 46, 31, 0.06);
+}
+
+.flow-node-accent {
+    background: var(--card-bg);
+    color: var(--card-text);
+    box-shadow: 0 0 40px var(--accent-glow);
+}
+
+.flow-node .node-title {
+    font-family: var(--font-display);
+    font-size: clamp(0.8rem, 1.5vw, 1.1rem);
+    margin-bottom: clamp(0.2rem, 0.5vh, 0.4rem);
+}
+
+.flow-node .node-detail {
+    font-size: clamp(0.55rem, 0.9vw, 0.75rem);
+    opacity: 0.65;
+    font-weight: 300;
+    line-height: 1.4;
+}
+
+.flow-node-accent .node-detail {
+    opacity: 0.7;
+    color: var(--card-text);
+}
+
+.flow-arrow {
+    font-size: clamp(1rem, 2vw, 1.5rem);
+    color: var(--accent);
+    flex-shrink: 0;
+    opacity: 0.6;
+}
+
+/* Annotation bar below diagram */
+.flow-annotation {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 900px;
+    margin-top: clamp(0.8rem, 2vh, 1.5rem);
+    padding-top: clamp(0.6rem, 1.5vh, 1rem);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.annotation-label {
+    font-size: clamp(0.5rem, 0.85vw, 0.7rem);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 400;
+}
+
+.annotation-highlight {
+    color: var(--accent);
+    font-style: italic;
+    font-size: clamp(0.55rem, 0.9vw, 0.75rem);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* ===========================================
+   SLIDE 3 — BUILD THE FACTORY
+   Split: green Forge card left, agents right
+   =========================================== */
+.slide-factory {
+    display: grid;
+    grid-template-columns: 45% 55%;
+    background: var(--bg-primary);
+}
+
+.forge-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(2rem, 4vw, 4rem);
+    z-index: 2;
+}
+
+.forge-card {
+    background: var(--card-bg);
+    border-radius: clamp(16px, 2vw, 24px);
+    width: 100%;
+    height: 85%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(1.5rem, 3vw, 3rem);
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+    box-shadow: 0 8px 40px rgba(45, 155, 78, 0.15);
+}
+
+.forge-card::before {
+    content: '';
+    position: absolute;
+    bottom: -25%;
+    left: -15%;
+    width: 60%;
+    height: 60%;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 50%;
+}
+
+.forge-card .forge-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    color: var(--card-text);
+    margin-bottom: clamp(0.8rem, 2vh, 1.5rem);
+    position: relative;
+    z-index: 1;
+}
+
+.forge-card .forge-desc {
+    font-size: clamp(0.65rem, 1.1vw, 0.85rem);
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1.6;
+    max-width: 28ch;
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.12);
+    padding: clamp(0.6rem, 1.5vh, 1rem) clamp(0.8rem, 1.5vw, 1.2rem);
+    border-radius: clamp(8px, 1vw, 12px);
+}
+
+/* Agents list panel */
+.agents-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(2rem, 5vh, 4rem) clamp(2rem, 4vw, 4rem);
+    z-index: 2;
+}
+
+.agents-panel .section-title {
+    font-family: var(--font-display);
+    font-size: var(--h2-size);
+    line-height: 1.1;
+    margin-bottom: clamp(0.2rem, 0.6vh, 0.4rem);
+}
+
+.agents-panel .section-title-green {
+    color: var(--accent);
+}
+
+.agents-panel .section-subtitle {
+    font-size: var(--subtitle-size);
+    color: var(--text-secondary);
+    font-weight: 300;
+    margin-bottom: clamp(1.5rem, 4vh, 3rem);
+}
+
+/* Agent cards */
+.agent-list {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.6rem, 1.5vh, 1rem);
+}
+
+.agent-item {
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(0.6rem, 1.2vw, 1rem);
+    background: var(--bg-tertiary);
+    border-radius: clamp(8px, 1vw, 12px);
+    padding: clamp(0.8rem, 1.5vh, 1.2rem) clamp(0.8rem, 1.5vw, 1.2rem);
+    border-left: 3px solid var(--accent);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 1px 4px rgba(26, 46, 31, 0.06);
+}
+
+.agent-item:hover {
+    background: var(--bg-secondary);
+}
+
+.agent-item .agent-name {
+    font-size: clamp(0.7rem, 1.2vw, 0.9rem);
+    font-weight: 600;
+    margin-bottom: clamp(0.15rem, 0.4vh, 0.25rem);
+}
+
+.agent-item .agent-desc {
+    font-size: clamp(0.55rem, 0.9vw, 0.72rem);
+    color: var(--text-secondary);
+    font-weight: 300;
+    line-height: 1.5;
+}
+
+.agent-item .agent-arrow {
+    color: var(--accent);
+    font-size: clamp(0.8rem, 1.2vw, 1rem);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.agent-ellipsis {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: clamp(1rem, 2vw, 1.5rem);
+    letter-spacing: 0.5em;
+    padding-top: clamp(0.3rem, 0.8vh, 0.5rem);
+}
+
+/* ===========================================
+   SLIDE 4 — DEMO
+   Full centered, dramatic
+   =========================================== */
+.slide-demo {
+    background: var(--bg-primary);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+
+/* Subtle radial glow */
+.slide-demo::after {
+    content: '';
+    position: absolute;
+    width: clamp(300px, 50vw, 600px);
+    height: clamp(300px, 50vw, 600px);
+    background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.slide-demo .demo-title {
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 10vw, 8rem);
+    color: var(--text-primary);
+    position: relative;
+    z-index: 2;
+}
+
+.slide-demo .demo-subtitle {
+    font-size: var(--subtitle-size);
+    color: var(--text-secondary);
+    font-weight: 300;
+    margin-top: clamp(0.5rem, 1.5vh, 1rem);
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: clamp(0.4rem, 0.8vw, 0.6rem);
+}
+
+.pulse-dot {
+    width: clamp(8px, 1vw, 12px);
+    height: clamp(8px, 1vw, 12px);
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+    animation: pulse 2s ease-in-out infinite;
+    box-shadow: 0 0 10px var(--accent-glow);
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+/* ===========================================
+   RESPONSIVE: MOBILE STACKING
+   =========================================== */
+@media (max-width: 768px) {
+    .slide-title,
+    .slide-factory {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+    }
+
+    .slide-title .right-panel { display: none; }
+
+    .forge-panel { padding: clamp(1rem, 3vw, 2rem); }
+
+    .forge-card { height: auto; min-height: 30vh; }
+
+    .flow-diagram {
+        flex-direction: column;
+        max-width: 300px;
+    }
+
+    .flow-arrow { transform: rotate(90deg); }
+
+    .flow-annotation {
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+    }
+}
+</style>
+</head>
+<body>
+
+<!-- === PROGRESS BAR === -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- === NAVIGATION DOTS === -->
+<nav class="nav-dots" id="navDots" aria-label="Slide navigation"></nav>
+
+<!-- ===========================================
+     SLIDE 1 — AUTONOMOUS AGENTS (TITLE)
+     =========================================== -->
+<section class="slide slide-title" aria-label="Title slide">
+    <span class="slide-number reveal d1">01</span>
+    <div class="vertical-divider" style="left: 50%;"></div>
+
+    <div class="left-panel">
+        <div></div>
+        <div class="text-block">
+            <p class="label reveal d1">Claude Code Meetup</p>
+            <h1 class="title reveal d2" style="margin-top: clamp(0.6rem, 1.5vh, 1rem);">Autonomous<br>Agents</h1>
+            <p class="subtitle reveal d3">Building an Agent Factory at Aspire</p>
+        </div>
+        <div class="speakers-row reveal d4">
+            <div class="speaker">
+                <img src="assets/slide1_img1.png" alt="Zen Foo" class="speaker-avatar">
+                <div>
+                    <div class="speaker-name">Zen Foo</div>
+                    <div class="speaker-role">Chief of Staff</div>
+                </div>
+            </div>
+            <div class="speaker">
+                <img src="assets/slide1_img2.png" alt="Siddhant Chandgothia" class="speaker-avatar">
+                <div>
+                    <div class="speaker-name">Siddhant Chandgothia</div>
+                    <div class="speaker-role">Engineering Manager</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="accent-card reveal-scale d3">
+            <div class="card-icon">&gt;_</div>
+            <div class="card-text">Fire and forget.</div>
+            <div class="card-sub">Engineer walks away, comes back to a finished PR</div>
+        </div>
+    </div>
+</section>
+
+<!-- ===========================================
+     SLIDE 2 — THE QUEST FOR ONE-SHOT AGENTS
+     =========================================== -->
+<section class="slide slide-quest" aria-label="The quest for one-shot agents">
+    <span class="slide-number reveal d1">02</span>
+
+    <h2 class="quest-title reveal d1">The quest for one-shot agents.</h2>
+    <p class="quest-subtitle reveal d2">Autonomous agents, enforced through agent harnesses</p>
+
+    <div class="flow-diagram">
+        <div class="flow-node flow-node-default reveal-left d3">
+            <div class="node-title">Slack message</div>
+            <div class="node-detail">"Fix this bug"</div>
+        </div>
+        <div class="flow-arrow reveal d4">&#10142;</div>
+        <div class="flow-node flow-node-accent reveal-scale d5">
+            <div class="node-title">Autonomous agent</div>
+            <div class="node-detail">Search code &middot; Write fix &middot; Run tests &middot; Commit</div>
+            <div class="node-detail" style="margin-top: clamp(0.2rem, 0.5vh, 0.3rem); opacity: 0.5; font-style: italic;">No human in the loop</div>
+        </div>
+        <div class="flow-arrow reveal d6">&#10142;</div>
+        <div class="flow-node flow-node-default reveal-right d7">
+            <div class="node-title">Pull request</div>
+            <div class="node-detail">Ready for human review</div>
+        </div>
+    </div>
+
+    <div class="flow-annotation reveal d8">
+        <span class="annotation-label">Human input</span>
+        <span class="annotation-highlight">Fire and forget &mdash; engineer walks away, comes back to a finished PR</span>
+        <span class="annotation-label">Human reviews here</span>
+    </div>
+</section>
+
+<!-- ===========================================
+     SLIDE 3 — BUILD THE FACTORY
+     =========================================== -->
+<section class="slide slide-factory" aria-label="Build the factory">
+    <span class="slide-number reveal d1">03</span>
+    <div class="vertical-divider" style="left: 45%;"></div>
+
+    <div class="forge-panel">
+        <div class="forge-card reveal-scale d2">
+            <div class="forge-title">Forge</div>
+            <div class="forge-desc">A factory that lets anyone at Aspire create harnessed autonomous agents. Not just engineers.</div>
+        </div>
+    </div>
+
+    <div class="agents-panel">
+        <h2 class="section-title reveal d1">Don't just build an agent.</h2>
+        <h2 class="section-title section-title-green reveal d2">Build the factory.</h2>
+        <p class="section-subtitle reveal d3"></p>
+
+        <div class="agent-list">
+            <div class="agent-item reveal d4">
+                <span class="agent-arrow">&#10142;</span>
+                <div>
+                    <div class="agent-name">Bug fixer agent</div>
+                    <div class="agent-desc">Detects issue, writes fix, runs tests, raises PR &mdash; end to end</div>
+                </div>
+            </div>
+            <div class="agent-item reveal d5">
+                <span class="agent-arrow">&#10142;</span>
+                <div>
+                    <div class="agent-name">Customer feedback agent</div>
+                    <div class="agent-desc">Scans feedback forms, CX conversations, emails &mdash; ranks and creates backlog tickets</div>
+                </div>
+            </div>
+            <div class="agent-item reveal d6">
+                <span class="agent-arrow">&#10142;</span>
+                <div>
+                    <div class="agent-name">Daily report agent</div>
+                    <div class="agent-desc">Summarises team progress, blockers, and metrics &mdash; delivered every morning</div>
+                </div>
+            </div>
+        </div>
+        <div class="agent-ellipsis reveal d7">&middot; &middot; &middot;</div>
+    </div>
+</section>
+
+<!-- ===========================================
+     SLIDE 4 — DEMO
+     =========================================== -->
+<section class="slide slide-demo" aria-label="Demo">
+    <h2 class="demo-title reveal-scale d1">Demo</h2>
+    <p class="demo-subtitle reveal d3"><span class="pulse-dot"></span> Bug fixer agent &mdash; end to end, no human in the loop</p>
+</section>
+
+<!-- ===========================================
+     SLIDE PRESENTATION CONTROLLER
+     =========================================== -->
+<script>
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.currentSlide = 0;
+        this.isScrolling = false;
+
+        this.setupIntersectionObserver();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        this.setupProgressBar();
+        this.setupNavDots();
+    }
+
+    /* --- Intersection Observer: add .visible on scroll --- */
+    setupIntersectionObserver() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    // Update current slide index
+                    const index = Array.from(this.slides).indexOf(entry.target);
+                    if (index !== -1) {
+                        this.currentSlide = index;
+                        this.updateNavDots();
+                        this.updateProgressBar();
+                    }
+                }
+            });
+        }, { threshold: 0.5 });
+
+        this.slides.forEach(slide => observer.observe(slide));
+    }
+
+    /* --- Keyboard: arrows, space, page up/down --- */
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            // Skip if user is editing something
+            if (e.target.getAttribute('contenteditable')) return;
+
+            switch(e.key) {
+                case 'ArrowDown':
+                case 'ArrowRight':
+                case ' ':
+                case 'PageDown':
+                    e.preventDefault();
+                    this.goToSlide(this.currentSlide + 1);
+                    break;
+                case 'ArrowUp':
+                case 'ArrowLeft':
+                case 'PageUp':
+                    e.preventDefault();
+                    this.goToSlide(this.currentSlide - 1);
+                    break;
+                case 'Home':
+                    e.preventDefault();
+                    this.goToSlide(0);
+                    break;
+                case 'End':
+                    e.preventDefault();
+                    this.goToSlide(this.slides.length - 1);
+                    break;
+            }
+        });
+    }
+
+    /* --- Touch/swipe support --- */
+    setupTouchNav() {
+        let startY = 0;
+        let startX = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            startY = e.touches[0].clientY;
+            startX = e.touches[0].clientX;
+        }, { passive: true });
+
+        document.addEventListener('touchend', (e) => {
+            const deltaY = startY - e.changedTouches[0].clientY;
+            const deltaX = startX - e.changedTouches[0].clientX;
+
+            // Only respond to vertical swipes (ignore horizontal)
+            if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 50) {
+                if (deltaY > 0) {
+                    this.goToSlide(this.currentSlide + 1);
+                } else {
+                    this.goToSlide(this.currentSlide - 1);
+                }
+            }
+        }, { passive: true });
+    }
+
+    /* --- Mouse wheel navigation --- */
+    setupWheelNav() {
+        document.addEventListener('wheel', (e) => {
+            if (this.isScrolling) return;
+            this.isScrolling = true;
+
+            if (e.deltaY > 0) {
+                this.goToSlide(this.currentSlide + 1);
+            } else if (e.deltaY < 0) {
+                this.goToSlide(this.currentSlide - 1);
+            }
+
+            setTimeout(() => { this.isScrolling = false; }, 800);
+        }, { passive: true });
+    }
+
+    /* --- Progress bar --- */
+    setupProgressBar() {
+        this.progressBar = document.getElementById('progressBar');
+        this.updateProgressBar();
+    }
+
+    updateProgressBar() {
+        if (!this.progressBar) return;
+        const progress = ((this.currentSlide + 1) / this.slides.length) * 100;
+        this.progressBar.style.width = progress + '%';
+    }
+
+    /* --- Navigation dots --- */
+    setupNavDots() {
+        this.navDotsContainer = document.getElementById('navDots');
+        if (!this.navDotsContainer) return;
+
+        // Clear before building to prevent duplicates
+        this.navDotsContainer.innerHTML = '';
+
+        this.slides.forEach((_, index) => {
+            const dot = document.createElement('button');
+            dot.className = 'nav-dot' + (index === 0 ? ' active' : '');
+            dot.setAttribute('aria-label', `Go to slide ${index + 1}`);
+            dot.addEventListener('click', () => this.goToSlide(index));
+            this.navDotsContainer.appendChild(dot);
+        });
+    }
+
+    updateNavDots() {
+        if (!this.navDotsContainer) return;
+        const dots = this.navDotsContainer.querySelectorAll('.nav-dot');
+        dots.forEach((dot, i) => {
+            dot.classList.toggle('active', i === this.currentSlide);
+        });
+    }
+
+    /* --- Navigate to a specific slide --- */
+    goToSlide(index) {
+        if (index < 0 || index >= this.slides.length) return;
+        this.currentSlide = index;
+        this.slides[index].scrollIntoView({ behavior: 'smooth' });
+        this.updateNavDots();
+        this.updateProgressBar();
+    }
+}
+
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    new SlidePresentation();
+});
+</script>
+</body>
+</html>
